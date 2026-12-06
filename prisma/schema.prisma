@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  VOLUNTEER
+  ORG
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Verification {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum OppStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  COMPLETED
+}
+
+enum AppStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  COMPLETED
+}
+
+model User {
+  id                 String             @id @default(cuid())
+  name               String
+  email              String             @unique
+  passwordHash       String
+  role               Role
+  status             UserStatus         @default(ACTIVE)
+  createdAt          DateTime           @default(now())
+  org                Organization?
+  volunteerProfile   VolunteerProfile?
+  applications       Application[]
+  savedOpportunities SavedOpportunity[]
+}
+
+model Organization {
+  id                    String              @id @default(cuid())
+  userId                String              @unique
+  user                  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                  String
+  type                  String
+  contactName           String              @default("")
+  contactEmail          String              @default("")
+  contactPhone          String              @default("")
+  state                 String              @default("")
+  city                  String
+  address               String              @default("")
+  postalCode            String              @default("")
+  description           String
+  mission               String              @default("")
+  website               String              @default("")
+  logoUrl               String              @default("")
+  registrationNumber    String              @default("")
+  areasOfWork           String[]            @default([])
+  volunteerRequirements String              @default("")
+  verificationStatus    Verification        @default(PENDING)
+  opportunities         Opportunity[]
+  skills                OrganizationSkill[]
+}
+
+model Category {
+  id            String        @id @default(cuid())
+  name          String        @unique
+  slug          String        @unique
+  skills        Skill[]
+  opportunities Opportunity[]
+}
+
+model Skill {
+  id                String              @id @default(cuid())
+  name              String
+  slug              String              @unique
+  categoryId        String
+  category          Category            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  volunteerProfiles VolunteerSkill[]
+  organizations     OrganizationSkill[]
+  opportunities     Opportunity[]
+
+  @@index([categoryId])
+}
+
+model VolunteerProfile {
+  id                 String           @id @default(cuid())
+  userId             String           @unique
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone              String           @default("")
+  state              String           @default("")
+  city               String           @default("")
+  education          String           @default("")
+  institution        String           @default("")
+  biography          String           @default("")
+  areasOfInterest    String[]         @default([])
+  languages          String[]         @default([])
+  availability       String[]         @default([])
+  preferredMode      String           @default("Hybrid")
+  preferredLocation  String           @default("")
+  previousExperience String           @default("")
+  avatarUrl          String           @default("")
+  skills             VolunteerSkill[]
+}
+
+model VolunteerSkill {
+  volunteerId String
+  skillId     String
+  volunteer   VolunteerProfile @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+  skill       Skill            @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([volunteerId, skillId])
+}
+
+model OrganizationSkill {
+  organizationId String
+  skillId        String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  skill          Skill        @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, skillId])
+}
+
+model Opportunity {
+  id             String             @id @default(cuid())
+  organizationId String
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  categoryId     String
+  category       Category           @relation(fields: [categoryId], references: [id])
+  skillId        String?
+  skill          Skill?             @relation(fields: [skillId], references: [id])
+  title          String
+  description    String
+  requirements   String             @default("")
+  mode           String             @default("Offline")
+  state          String             @default("")
+  city           String
+  location       String             @default("")
+  duration       String             @default("Flexible")
+  schedule       String             @default("")
+  startAt        DateTime
+  endAt          DateTime
+  capacity       Int
+  status         OppStatus          @default(DRAFT)
+  isDemo         Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  applications   Application[]
+  savedBy        SavedOpportunity[]
+
+  @@index([status, startAt])
+  @@index([city])
+  @@index([state])
+}
+
+model Application {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  volunteerId   String
+  volunteer     User        @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+  motivation    String
+  status        AppStatus   @default(PENDING)
+  createdAt     DateTime    @default(now())
+
+  @@unique([opportunityId, volunteerId])
+}
+
+model SavedOpportunity {
+  userId        String
+  opportunityId String
+  createdAt     DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@id([userId, opportunityId])
+}
